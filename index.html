@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+<title>Prototype Returnable Package Control Sheet</title>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+
+*{
+  box-sizing:border-box;
+}
+
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:#ececec;
+}
+
+.topbar{
+  background:#1f2937;
+  color:white;
+  padding:15px 25px;
+  font-size:22px;
+  font-weight:bold;
+}
+
+.container{
+  display:flex;
+  min-height:100vh;
+}
+
+/* LEFT PANEL */
+
+.sidebar{
+  width:360px;
+  background:white;
+  padding:20px;
+  overflow:auto;
+  border-right:1px solid #ccc;
+}
+
+.section{
+  margin-bottom:25px;
+}
+
+.section h3{
+  margin-top:0;
+  margin-bottom:12px;
+  font-size:18px;
+}
+
+input,
+textarea,
+select{
+  width:100%;
+  padding:10px;
+  margin-bottom:10px;
+  border:1px solid #ccc;
+  border-radius:6px;
+  font-size:14px;
+}
+
+button{
+  border:none;
+  background:#2563eb;
+  color:white;
+  padding:10px 14px;
+  border-radius:6px;
+  cursor:pointer;
+  font-weight:bold;
+}
+
+button:hover{
+  background:#1d4ed8;
+}
+
+.btn-green{
+  background:#16a34a;
+}
+
+.btn-red{
+  background:#dc2626;
+}
+
+.contact-box{
+  border:1px solid #ddd;
+  padding:10px;
+  border-radius:8px;
+  margin-bottom:12px;
+  background:#fafafa;
+}
+
+/* RIGHT */
+
+.preview{
+  flex:1;
+  padding:30px;
+  overflow:auto;
+}
+
+/* PAPER */
+
+.paper{
+  width:1123px;
+  min-height:794px;
+  background:white;
+  margin:auto;
+  padding:30px 40px;
+  border:1px solid #aaa;
+  position:relative;
+  page-break-after:always;
+}
+
+.title{
+  text-align:center;
+  font-size:28px;
+  font-weight:bold;
+  margin-bottom:10px;
+}
+
+.main-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:12px;
+}
+
+.main-table th,
+.main-table td{
+  border:1px solid black;
+  padding:4px;
+}
+
+.main-table th{
+  background:#ead7cc;
+}
+
+.center{
+  text-align:center;
+}
+
+.contact-area{
+  width:360px;
+  background:yellow;
+  margin:45px auto 140px auto;
+  padding:8px;
+  text-align:center;
+  font-size:12px;
+  line-height:1.8;
+}
+
+.note{
+  text-align:center;
+  font-size:24px;
+  font-weight:bold;
+  margin-bottom:18px;
+}
+
+.bottom-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:11px;
+}
+
+.bottom-table th,
+.bottom-table td{
+  border:1px solid black;
+  padding:3px;
+  text-align:center;
+}
+
+.small{
+  font-size:10px;
+}
+
+.print-buttons{
+  margin-bottom:20px;
+  display:flex;
+  gap:10px;
+}
+
+@media print{
+
+  .sidebar,
+  .print-buttons,
+  .topbar{
+    display:none;
+  }
+
+  body{
+    background:white;
+  }
+
+  .preview{
+    padding:0;
+  }
+
+  .paper{
+    border:none;
+    margin:0;
+    width:100%;
+    min-height:auto;
+  }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="topbar">
+  ระบบปะหน้าอัตโนมัติ
+</div>
+
+<div class="container">
+
+  <!-- LEFT -->
+  <div class="sidebar">
+
+    <div class="section">
+
+      <h3>อัปโหลด Excel</h3>
+
+      <input type="file" id="excelFile" accept=".xlsx,.xls">
+
+      <button onclick="generateSheets()">
+        Generate ปะหน้า
+      </button>
+
+    </div>
+
+    <div class="section">
+
+      <h3>จัดการ Supplier Contact</h3>
+
+      <input type="text" id="supCode" placeholder="Sup. Code">
+
+      <div id="contactsContainer"></div>
+
+      <button type="button" onclick="addContactField()">
+        + เพิ่มคนติดต่อ
+      </button>
+
+      <br><br>
+
+      <textarea id="address" rows="3" placeholder="Address"></textarea>
+
+      <button class="btn-green" onclick="saveSupplier()">
+        บันทึก Supplier
+      </button>
+
+    </div>
+
+    <div class="section">
+
+      <h3>Supplier ที่บันทึกไว้</h3>
+
+      <div id="supplierList"></div>
+
+    </div>
+
+  </div>
+
+  <!-- RIGHT -->
+  <div class="preview">
+
+    <div class="print-buttons">
+      <button onclick="window.print()">
+        Print
+      </button>
+    </div>
+
+    <div id="output"></div>
+
+  </div>
+
+</div>
+
+<script>
+
+let excelData = [];
+
+let supplierContacts =
+JSON.parse(localStorage.getItem("supplierContacts")) || {};
+
+renderSupplierList();
+
+addContactField();
+
+/* ADD CONTACT FIELD */
+
+function addContactField(name = "", tel = ""){
+
+  const div = document.createElement("div");
+
+  div.className = "contact-box";
+
+  div.innerHTML = `
+    <input type="text" class="contact-name" placeholder="ชื่อ Contact" value="${name}">
+    <input type="text" class="contact-tel" placeholder="เบอร์โทร" value="${tel}">
+    <button type="button" class="btn-red" onclick="removeContact(this)">
+      ลบ
+    </button>
+  `;
+
+  document
+    .getElementById("contactsContainer")
+    .appendChild(div);
+}
+
+function removeContact(btn){
+  btn.parentElement.remove();
+}
+
+/* SAVE SUPPLIER */
+
+function saveSupplier(){
+
+  const supCode =
+    document.getElementById("supCode").value.trim();
+
+  if(!supCode){
+    alert("กรุณากรอก Sup. Code");
+    return;
+  }
+
+  const names =
+    document.querySelectorAll(".contact-name");
+
+  const tels =
+    document.querySelectorAll(".contact-tel");
+
+  let contacts = [];
+
+  for(let i=0; i<names.length; i++){
+
+    contacts.push({
+      name:names[i].value,
+      tel:tels[i].value
+    });
+  }
+
+  supplierContacts[supCode] = {
+
+    contacts:contacts,
+
+    address:
+      document.getElementById("address").value
+  };
+
+  localStorage.setItem(
+    "supplierContacts",
+    JSON.stringify(supplierContacts)
+  );
+
+  renderSupplierList();
+
+  alert("บันทึกสำเร็จ");
+}
+
+/* RENDER LIST */
+
+function renderSupplierList(){
+
+  const div =
+    document.getElementById("supplierList");
+
+  div.innerHTML = "";
+
+  Object.keys(supplierContacts).forEach(code => {
+
+    const box = document.createElement("div");
+
+    box.className = "contact-box";
+
+    box.innerHTML = `
+      <b>${code}</b><br><br>
+
+      <button onclick="editSupplier('${code}')">
+        แก้ไข
+      </button>
+
+      <button class="btn-red"
+      onclick="deleteSupplier('${code}')">
+        ลบ
+      </button>
+    `;
+
+    div.appendChild(box);
+  });
+}
+
+/* EDIT */
+
+function editSupplier(code){
+
+  const data = supplierContacts[code];
+
+  document.getElementById("supCode").value = code;
+
+  document.getElementById("address").value =
+    data.address || "";
+
+  document.getElementById("contactsContainer").innerHTML = "";
+
+  if(data.contacts){
+
+    data.contacts.forEach(c => {
+      addContactField(c.name, c.tel);
+    });
+
+  }
+}
+
+/* DELETE */
+
+function deleteSupplier(code){
+
+  if(confirm("ลบ Supplier นี้ ?")){
+
+    delete supplierContacts[code];
+
+    localStorage.setItem(
+      "supplierContacts",
+      JSON.stringify(supplierContacts)
+    );
+
+    renderSupplierList();
+  }
+}
+
+/* READ EXCEL */
+
+document
+.getElementById("excelFile")
+.addEventListener("change", function(e){
+
+  const file = e.target.files[0];
+
+  const reader = new FileReader();
+
+  reader.onload = function(evt){
+
+    const data = new Uint8Array(evt.target.result);
+
+    const workbook =
+      XLSX.read(data, { type:"array" });
+
+    const sheet =
+      workbook.Sheets[workbook.SheetNames[0]];
+
+    excelData =
+      XLSX.utils.sheet_to_json(sheet);
+
+    alert("โหลด Excel สำเร็จ");
+  };
+
+  reader.readAsArrayBuffer(file);
+});
+
+/* GENERATE */
+
+function generateSheets(){
+
+  if(excelData.length === 0){
+
+    alert("กรุณาอัปโหลด Excel");
+
+    return;
+  }
+
+  const grouped = {};
+
+  excelData.forEach(row => {
+
+    const sup =
+      row["Sup. Code"] ||
+      row["Sup Code"] ||
+      row["Sup."] ||
+      row["Sup"];
+
+    if(!grouped[sup]){
+      grouped[sup] = [];
+    }
+
+    grouped[sup].push(row);
+  });
+
+  const output =
+    document.getElementById("output");
+
+  output.innerHTML = "";
+
+  Object.keys(grouped).forEach(sup => {
+
+    const rows = grouped[sup];
+
+    const contactData =
+      supplierContacts[sup] || {};
+
+    let tableRows = "";
+
+    rows.forEach(r => {
+
+      tableRows += `
+        <tr>
+
+          <td>
+            ${r["PO. No."] || ""}
+          </td>
+
+          <td>
+            ${r["Part No."] || ""}
+          </td>
+
+          <td>
+            ${r["Part Name"] || ""}
+          </td>
+
+          <td>
+            ${r["PPR No."] || ""}
+          </td>
+
+          <td class="center">
+            ${sup}
+          </td>
+
+          <td class="center">
+            ${r["Order Qty."] || ""}
+          </td>
+
+          <td class="center">
+            ${r["Plant Code"] || ""}
+          </td>
+
+          <td class="center">
+            ${r["Promise"] || ""}
+          </td>
+
+          <td class="center">
+            ${r["Freight"] || ""}
+          </td>
+
+        </tr>
+      `;
+    });
+
+    let contactHtml = "";
+
+    if(contactData.contacts){
+
+      contactData.contacts.forEach(c => {
+
+        contactHtml += `
+          <div>
+            Contact : ${c.name}
+            ${c.tel}
+          </div>
+        `;
+      });
+    }
+
+    const page = `
+
+      <div class="paper">
+
+        <div class="title">
+          PROTOTYPE RETURNABLE PACKAGE CONTROL SHEET
+        </div>
+
+        <table class="main-table">
+
+          <thead>
+
+            <tr>
+
+              <th>PO. No.</th>
+
+              <th>Part No.</th>
+
+              <th width="420">
+                Part Name
+              </th>
+
+              <th>PPR No.</th>
+
+              <th>Sup. Code</th>
+
+              <th>Order Qty.</th>
+
+              <th>Plant Code</th>
+
+              <th>Promise</th>
+
+              <th>Freight</th>
+
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            ${tableRows}
+
+          </tbody>
+
+        </table>
+
+        <div class="contact-area">
+
+          ${contactHtml}
+
+          <div>
+            Address :
+            ${contactData.address || "-"}
+          </div>
+
+          <div>
+            Time : 10:00
+          </div>
+
+        </div>
+
+        <div class="note">
+          **ถ่ายเอกสาร 2 ชุด ให้พนักงานขับรถ**
+        </div>
+
+        <table class="bottom-table">
+
+          <tr>
+
+            <th rowspan="2" width="130">
+              ชนิด (Type)
+            </th>
+
+            <th>
+              กล่องกระดาษ
+            </th>
+
+            <th>
+              กล่องพลาสติก
+            </th>
+
+            <th>
+              พาเลทไม้
+            </th>
+
+            <th>
+              พาเลทพลาสติก
+            </th>
+
+            <th>
+              แร็คเหล็ก
+            </th>
+
+            <th>
+              อื่นๆ
+            </th>
+
+            <th>
+              ชื่อคนขับ
+            </th>
+
+            <th>
+              ชื่อ MSE W/H
+            </th>
+
+            <th rowspan="2" width="180">
+              ชื่อผู้รับคืนภาชนะบรรจุ
+            </th>
+
+            <th rowspan="2" width="110">
+              วันที่รับคืน
+            </th>
+
+          </tr>
+
+          <tr class="small">
+
+            <td>Paper Box</td>
+
+            <td>Plastic Box</td>
+
+            <td>Wooden Pallet</td>
+
+            <td>Plastic Pallet</td>
+
+            <td>Steel Rack</td>
+
+            <td>Others</td>
+
+            <td>MSE Driver</td>
+
+            <td>MSE W/H</td>
+
+          </tr>
+
+          <tr>
+
+            <td>
+              จำนวน (Q'ty)
+            </td>
+
+            <td height="28"></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+
+          </tr>
+
+          <tr>
+
+            <td>
+              ภาชนะบรรจุที่ได้รับ
+              <br>
+              (Received)
+            </td>
+
+            <td height="38"></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+
+          </tr>
+
+          <tr>
+
+            <td>
+              ภาชนะบรรจุที่ส่งคืน
+              <br>
+              (Returned)
+            </td>
+
+            <td height="38"></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+
+          </tr>
+
+          <tr>
+
+            <td colspan="11" align="left">
+
+              * หมายเหตุ (ถ้ามี) ระบุ...
+
+            </td>
+
+          </tr>
+
+        </table>
+
+      </div>
+    `;
+
+    output.innerHTML += page;
+  });
+}
+
+</script>
+
+</body>
+</html>
